@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <title>Padrão de Listras Lenticulares</title>
+  <style>
+    :root {
+      --stripe-px: 6; /* largura de UMA listra (verde ou vermelha), em px */
+      --overlay-bg: rgba(0,0,0,0.6);
+      --accent: #00e000;
+      --danger: #ff2020;
+      --text: #f6f7f9;
+    }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: repeating-linear-gradient(90deg,
+        var(--accent) 0,
+        var(--accent) var(--stripe-px),
+        var(--danger) var(--stripe-px),
+        var(--danger) calc(var(--stripe-px) * 2)
+      );
+      background-attachment: fixed;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .controls {
+      position: fixed;
+      inset: env(safe-area-inset-top) env(safe-area-inset-right) auto env(safe-area-inset-left);
+      left: 0; right: 0; top: 0;
+      background: var(--overlay-bg);
+      backdrop-filter: blur(6px);
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      display: grid;
+      gap: 10px;
+      z-index: 10;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.35);
+    }
+    .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+    .row.stacked { grid-template-columns: 1fr; }
+    label { font-size: 14px; opacity: 0.95; }
+    input[type="range"] { width: 100%; }
+    input[type="number"] {
+      width: 110px;
+      appearance: textfield;
+      -moz-appearance: textfield;
+      background: #111;
+      color: var(--text);
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 14px;
+      text-align: right;
+    }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      border: 1px solid #333;
+      background: #151515;
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+    button:active { transform: translateY(1px); }
+    details { border: 1px solid #333; border-radius: 12px; overflow: hidden; }
+    details > summary { cursor: pointer; padding: 10px 12px; background: #0d0d0d; list-style: none; }
+    details[open] > summary { border-bottom: 1px solid #333; }
+    .pad { padding: 12px; background: #0a0a0a; }
+    .readout {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    .card { background: #0d0d0d; border: 1px solid #333; border-radius: 12px; padding: 10px 12px; }
+    .muted { opacity: 0.8; font-size: 13px; }
+
+    /* Calibração */
+    .cal-wrap { display: grid; gap: 8px; }
+    .cal-area {
+      position: relative;
+      background: #050505;
+      border: 1px dashed #444;
+      border-radius: 12px;
+      padding: 12px;
+      overflow: hidden;
+    }
+    .cal-rect {
+      position: relative;
+      height: 52px;
+      width: 170px; /* valor inicial qualquer */
+      background: linear-gradient(135deg, #1a1a1a, #222);
+      border: 1px solid #666;
+      border-radius: 10px;
+      box-shadow: inset 0 0 0 1px #00000066;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ddd;
+    }
+    .cal-rect .label { pointer-events: none; font-size: 13px; }
+    .handle {
+      position: absolute; right: -10px; top: 50%; transform: translateY(-50%);
+      width: 20px; height: 36px;
+      background: #2a2a2a; border: 1px solid #777; border-radius: 8px;
+      display: grid; place-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+      touch-action: none;
+    }
+    .handle::after { content: "≡"; font-size: 18px; color: #bbb; }
+
+    .footer-note { font-size: 12px; opacity: 0.8; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="controls" id="controls">
+    <div class="row"><label for="wRange">Largura da listra (px):</label><input id="wNumber" type="number" step="0.1" min="0.5" /></div>
+    <div class="row stacked"><input id="wRange" type="range" min="0.5" max="40" step="0.1" /></div>
+    <div class="btns">
+      <button id="minus01" type="button">− 0,1 px</button>
+      <button id="plus01" type="button">+ 0,1 px</button>
+      <button id="toggleUI" type="button">Ocultar/mostrar UI</button>
+      <button id="fullscreen" type="button">Tela cheia</button>
+    </div>
+
+    <div class="card readout" id="readout">
+      <div>
+        <div class="muted">Largura da listra</div>
+        <div><span id="stripePx">—</span> px · <span id="stripeMm">—</span> mm</div>
+      </div>
+      <div>
+        <div class="muted">Período (verde+vermelho)</div>
+        <div><span id="periodPx">—</span> px · <span id="periodMm">—</span> mm</div>
+      </div>
+      <div>
+        <div class="muted">Frequência espacial</div>
+        <div><span id="cpmm">—</span> ciclos/mm · <span id="lpi">—</span> LPI</div>
+      </div>
+      <div>
+        <div class="muted">Escala</div>
+        <div><span id="ppm">—</span> px/mm</div>
+      </div>
+    </div>
+
+    <details>
+      <summary>Calibração (opcional, mas recomendada)</summary>
+      <div class="pad cal-wrap">
+        <div class="muted">Coloque um <strong>cartão padrão</strong> (ID‑1, 85,60 mm de largura) sobre a tela. Arraste a alça para ajustar o retângulo até combinar exatamente com a largura do cartão. Em seguida, toque em <em>Calibrar pelo cartão</em>.</div>
+        <div class="cal-area">
+          <div class="cal-rect" id="calRect">
+            <div class="label"><span id="calWidthPx">170</span> px</div>
+            <div class="handle" id="calHandle" title="Arraste para ajustar"></div>
+          </div>
+        </div>
+        <div class="btns">
+          <button id="calibrateCard" type="button">Calibrar pelo cartão (85,60 mm)</button>
+          <button id="presetS22" type="button">Usar preset S22 Ultra (~19,9 px/mm)</button>
+          <button id="resetScale" type="button">Redefinir escala</button>
+        </div>
+        <div class="footer-note">Dica: não dê zoom na página. O valor de px/mm é usado apenas para <em>medir</em> (não altera fisicamente o tamanho). Para máxima precisão, reduza o brilho para evitar halo e mantenha o telefone paralelo à lâmina.</div>
+      </div>
+    </details>
+  </div>
+
+  <script>
+    (function(){
+      const $ = sel => document.querySelector(sel);
+      const wRange = $('#wRange');
+      const wNumber = $('#wNumber');
+      const stripePxEl = $('#stripePx');
+      const stripeMmEl = $('#stripeMm');
+      const periodPxEl = $('#periodPx');
+      const periodMmEl = $('#periodMm');
+      const cpmmEl = $('#cpmm');
+      const lpiEl = $('#lpi');
+      const ppmEl = $('#ppm');
+      const minus01 = $('#minus01');
+      const plus01 = $('#plus01');
+      const toggleUI = $('#toggleUI');
+      const fullscreenBtn = $('#fullscreen');
+      const controls = $('#controls');
+
+      // calibração
+      const calRect = $('#calRect');
+      const calHandle = $('#calHandle');
+      const calWidthPxEl = $('#calWidthPx');
+      const calibrateCardBtn = $('#calibrateCard');
+      const presetS22 = $('#presetS22');
+      const resetScale = $('#resetScale');
+
+      // Estado
+      let pxPerMm = parseFloat(localStorage.getItem('pxPerMm')) || 19.9; // preset aproximado S22 Ultra
+      let stripePx = parseFloat(localStorage.getItem('stripePx')) || 6;
+
+      function clamp(n, min, max){ return Math.max(min, Math.min(max, n)); }
+      function setStripePx(v){
+        stripePx = clamp(parseFloat(v)||0, parseFloat(wRange.min), parseFloat(wRange.max));
+        document.documentElement.style.setProperty('--stripe-px', stripePx + 'px');
+        wRange.value = stripePx;
+        wNumber.value = stripePx.toFixed(1);
+        localStorage.setItem('stripePx', String(stripePx));
+        updateReadout();
+      }
+      function setPxPerMm(v){
+        pxPerMm = Math.max(1e-6, parseFloat(v) || 19.9);
+        localStorage.setItem('pxPerMm', String(pxPerMm));
+        updateReadout();
+      }
+      function updateReadout(){
+        const stripeMm = stripePx / pxPerMm;
+        const periodPx = stripePx * 2;
+        const periodMm = periodPx / pxPerMm;
+        const cpmm = periodMm > 0 ? (1 / periodMm) : 0; // ciclos por mm
+        const lpi = cpmm * 25.4;
+        stripePxEl.textContent = stripePx.toFixed(1);
+        stripeMmEl.textContent = stripeMm.toFixed(3);
+        periodPxEl.textContent = periodPx.toFixed(1);
+        periodMmEl.textContent = periodMm.toFixed(3);
+        cpmmEl.textContent = cpmm.toFixed(3);
+        lpiEl.textContent = lpi.toFixed(1);
+        ppmEl.textContent = pxPerMm.toFixed(3);
+        calWidthPxEl.textContent = Math.round(calRect.getBoundingClientRect().width);
+      }
+
+      // Inputs largura
+      wRange.addEventListener('input', e => setStripePx(e.target.value));
+      wNumber.addEventListener('change', e => setStripePx(e.target.value));
+      minus01.addEventListener('click', () => setStripePx(stripePx - 0.1));
+      plus01.addEventListener('click', () => setStripePx(stripePx + 0.1));
+
+      // Tela cheia
+      fullscreenBtn.addEventListener('click', async () => {
+        try {
+          if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+          } else {
+            await document.exitFullscreen();
+          }
+        } catch (e) { /* ignora */ }
+      });
+
+      // Ocultar UI
+      toggleUI.addEventListener('click', () => {
+        controls.classList.toggle('hidden');
+      });
+
+      // Calibração por arraste
+      let dragging = false;
+      let startX = 0;
+      let startW = 0;
+      function onDown(ev){
+        dragging = true;
+        startX = (ev.touches? ev.touches[0].clientX : ev.clientX);
+        startW = calRect.getBoundingClientRect().width;
+        ev.preventDefault();
+      }
+      function onMove(ev){
+        if (!dragging) return;
+        const x = (ev.touches? ev.touches[0].clientX : ev.clientX);
+        const dx = x - startX;
+        const newW = clamp(startW + dx, 40, window.innerWidth - 24);
+        calRect.style.width = newW + 'px';
+        calWidthPxEl.textContent = Math.round(newW);
+      }
+      function onUp(){ dragging = false; }
+      calHandle.addEventListener('mousedown', onDown);
+      calHandle.addEventListener('touchstart', onDown, {passive:false});
+      window.addEventListener('mousemove', onMove, {passive:false});
+      window.addEventListener('touchmove', onMove, {passive:false});
+      window.addEventListener('mouseup', onUp);
+      window.addEventListener('touchend', onUp);
+
+      // Botões de calibração
+      calibrateCardBtn.addEventListener('click', () => {
+        const rectPx = calRect.getBoundingClientRect().width;
+        const ppm = rectPx / 85.60; // cartão ID‑1
+        setPxPerMm(ppm);
+      });
+      presetS22.addEventListener('click', () => setPxPerMm(19.9));
+      resetScale.addEventListener('click', () => setPxPerMm(19.9));
+
+      // Duplo toque para ocultar/mostrar UI
+      let lastTap = 0;
+      document.addEventListener('touchend', () => {
+        const now = Date.now();
+        if (now - lastTap < 300) {
+          controls.classList.toggle('hidden');
+        }
+        lastTap = now;
+      });
+
+      // Inicialização
+      wRange.value = stripePx;
+      wNumber.value = stripePx.toFixed(1);
+      document.documentElement.style.setProperty('--stripe-px', stripePx + 'px');
+      updateReadout();
+
+      // Previne gesto de zoom duplo toque em alguns navegadores
+      document.addEventListener('gesturestart', e => e.preventDefault());
+    })();
+  </script>
+</body>
+</html>
